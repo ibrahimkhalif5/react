@@ -9,12 +9,15 @@ const UserSchema = new mongoose.Schema({
     type: String,
     required: [true, "Email is required"],
     unique: true,
-    },
-    password: {
-      type: String,
-      required: [true, "Password is required"],
-    },
-  }, { timestamps: true });
+    lowercase: true,
+    trim: true,
+  },
+  password: {
+    type: String,
+    required: [true, "Password is required"],
+    select: false,
+  },
+}, { timestamps: true });
 
 // Hash the password before saving the user
 UserSchema.pre("save", async function () {

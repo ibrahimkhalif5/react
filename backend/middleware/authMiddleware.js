@@ -1,31 +1,28 @@
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 
-const protect = (req, res, next) => {
+const protect = async (req, res, next) => {
+  const configuredAdmin = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  if (!configuredAdmin) {
+    return res.status(503).json({ message: "Admin access is not configured. Set ADMIN_EMAIL in backend/.env." });
+  }
+
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ message: "Access denied. Please sign in." });
+  }
+
   try {
-    // Get token from Authorization header
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({
-        message: "Access denied. No token provided.",
-      });
-    }
-
-    // Extract token
-    const token = authHeader.split(" ")[1];
-
-    // Verify token
+    const token = authHeader.slice("Bearer ".length);
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    // Attach user information to request
-    req.user = decoded;
-
+    const user = await User.findById(decoded.id).select("_id email");
+    if (!user || user.email.toLowerCase() !== configuredAdmin) {
+      return res.status(403).json({ message: "Administrator access is required." });
+    }
+    req.user = { id: user._id, email: user.email };
     next();
-
-  } catch (error) {
-    return res.status(401).json({
-      message: "Invalid or expired token.",
-    });
+  } catch {
+    return res.status(401).json({ message: "Invalid or expired session. Please sign in again." });
   }
 };
 

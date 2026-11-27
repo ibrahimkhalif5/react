@@ -6,17 +6,16 @@ const skillSchema = new mongoose.Schema(
       type: String, 
       required: [true, "Skill name is required"] 
     },
-    category: { 
-      type: String, 
-      enum: ["Frontend", "Backend", "Database", "DevOps", "Tools"],
-      required: true 
-    },
+    category: { type: String, required: true, trim: true },
     proficiencyLevel: { 
       type: String, 
       enum: ["Beginner", "Intermediate", "Advanced", "Expert"],
       default: "Intermediate"
     },
-    icon: { type: String } // Icon name or SVG link
+    icon: { type: String },
+    url: { type: String, trim: true },
+    isActive: { type: Boolean, default: true },
+    displayOrder: { type: Number, min: 0, default: 0 },
   },
   { timestamps: true }
 );

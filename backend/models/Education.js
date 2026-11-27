@@ -18,9 +18,20 @@ const EducationSchema = new mongoose.Schema({
     },
     endDate: {
         type: Date,
-        required: [true, "End date is required"],
+        default: null,
     },
   description: {
+    type: String,
+  },
+  location: {
+    type: String,
+  },
+  status: {
+    type: String,
+  },
+  isActive: { type: Boolean, default: true },
+  displayOrder: { type: Number, min: 0, default: 0 },
+  logo: {
     type: String,
   },
 }, { timestamps: true });

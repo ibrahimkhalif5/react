@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const validUrl = (value) => !value || /^https?:\/\//i.test(value);
 
 const projectSchema = new mongoose.Schema(
   {
@@ -12,9 +13,15 @@ const projectSchema = new mongoose.Schema(
     },
     techStack: [{ type: String }], // Array of technologies, e.g. ["React", "Express", "MongoDB"]
     image: { type: String }, // Image URL or path
-    githubUrl: { type: String },
-    liveDemoUrl: { type: String },
-    featured: { type: Boolean, default: false } // For showcasing top projects on home page
+    images: [{ type: String }], // Optional additional screenshots
+    category: { type: String },
+    role: { type: String },
+    outcome: { type: String },
+    githubUrl: { type: String, trim: true, validate: { validator: validUrl, message: "GitHub URL must start with http:// or https://" } },
+    liveDemoUrl: { type: String, trim: true, validate: { validator: validUrl, message: "Live URL must start with http:// or https://" } },
+    featured: { type: Boolean, default: false },
+    isActive: { type: Boolean, default: true },
+    displayOrder: { type: Number, min: 0, default: 0 },
   },
   { timestamps: true }
 );

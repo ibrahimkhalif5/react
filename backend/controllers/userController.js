@@ -1,10 +1,17 @@
 const User = require("../models/User");
 const jwt = require("jsonwebtoken");
 
+const getTokenLifetime = () => {
+  const configured = (process.env.JWT_EXPIRES_IN || "").trim();
+  if (/^\d+$/.test(configured)) return Number(configured);
+  if (/^\d+(ms|s|m|h|d|w|y)$/i.test(configured)) return configured;
+  return "12h";
+};
+
 // Get all users
 exports.getAllUsers = async (req, res) => {
   try {
-    const users = await User.find();
+    const users = await User.find().select("-password");
     res.status(200).json(users);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -14,9 +21,9 @@ exports.getAllUsers = async (req, res) => {
 // Get one user by ID
 exports.getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id);
+    const user = await User.findById(req.params.id).select("-password");
     if (!user) {
-      return res.status(404).json({ message: error.message });
+      return res.status(404).json({ message: "User not found" });
     }
     res.status(200).json(user);
   } catch (error) {
@@ -25,24 +32,18 @@ exports.getUserById = async (req, res) => {
 };
 // Create a new user
 exports.createUser = async (req, res) => {
-  try {
-    const user = new User(req.body);
-    const savedUser = await user.save();
-    res.status(201).json(savedUser);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
+  res.status(403).json({ message: "Public account registration is disabled." });
 };
 
 // Update a user by ID  
 exports.updateUser = async (req, res) => {
   try {
     const user = await User.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     });
     if (!user) {
-      return res.status(404).json({ message: error.message });
+      return res.status(404).json({ message: "User not found" });
     }
     res.status(200).json(user);
   } catch (error) {
@@ -54,7 +55,7 @@ exports.deleteUser = async (req, res) => {
   try {
     const user = await User.findByIdAndDelete(req.params.id);
     if (!user) {
-      return res.status(404).json({ message: error.message });
+      return res.status(404).json({ message: "User not found" });
     }
     res.status(200).json({ message: "User deleted successfully" });
   } catch (error) {
@@ -85,9 +86,19 @@ exports.logoutUser = async (req, res) => {
 
 // User login
 exports.loginUser = async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
   try {
-    const user = await User.findOne({ email });
+    if (!process.env.ADMIN_EMAIL) {
+      return res.status(503).json({ message: "Admin access is not configured. Set ADMIN_EMAIL in backend/.env." });
+    }
+    if (!process.env.JWT_SECRET) {
+      return res.status(503).json({ message: "Authentication is not configured on the server." });
+    }
+    if (typeof email !== "string" || typeof password !== "string" || email.trim().toLowerCase() !== process.env.ADMIN_EMAIL.trim().toLowerCase()) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+    const escapedEmail = email.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const user = await User.findOne({ email: new RegExp(`^${escapedEmail}$`, "i") }).select("+password");
     if (!user) {
       return res.status(401).json({ message: "Invalid credentials" });
     }
@@ -96,9 +107,9 @@ exports.loginUser = async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: process.env.JWT_EXPIRES_IN,
+      expiresIn: getTokenLifetime(),
     });
-    res.status(200).json({ token });
+    res.status(200).json({ token, user: { id: user._id, name: user.name, email: user.email } });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
